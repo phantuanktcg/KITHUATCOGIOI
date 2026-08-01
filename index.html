@@ -1,0 +1,1542 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Quản lý xe tải</title>
+<style>
+  :root{
+    --bg: #0B0F1A;
+    --panel: #171E2C;
+    --panel-2: #1E2637;
+    --line: #2E3A50;
+    --text: #EDF2FA;
+    --muted: #8493A8;
+    --accent: #22D3EE;
+    --accent-dim: #0E5F70;
+    --accent-2: #34D399;
+    --warn: #F0A63A;
+    --danger: #F0596E;
+    --font-display: 'Times New Roman', Times, serif;
+    --font-body: 'Times New Roman', Times, serif;
+    --font-mono: 'Times New Roman', Times, serif;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  html,body{height:100%;}
+  body{
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-body);
+    overflow: hidden;
+  }
+
+  /* ---------- shared grid backdrop (spreadsheet motif) ---------- */
+  .grid-backdrop{
+    position:fixed; inset:0;
+    background-image:
+      linear-gradient(var(--line) 1px, transparent 1px),
+      linear-gradient(90deg, var(--line) 1px, transparent 1px);
+    background-size: 42px 42px;
+    opacity: 0.25;
+    -webkit-mask-image: radial-gradient(ellipse 70% 60% at 50% 40%, #000 20%, transparent 75%);
+            mask-image: radial-gradient(ellipse 70% 60% at 50% 40%, #000 20%, transparent 75%);
+    pointer-events: none;
+    z-index: 0;
+  }
+  #bg-network{
+    position:fixed; inset:0;
+    width: 100%; height: 100%;
+    z-index: 1;
+    pointer-events: none;
+  }
+
+  /* ================= LOGIN SCREEN ================= */
+  #login-screen{
+    position:fixed; inset:0;
+    display:flex; align-items:center; justify-content:center;
+    padding: 24px;
+  }
+  .login-card{
+    position:relative;
+    width: 100%;
+    max-width: 380px;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    padding: 40px 36px 32px;
+    z-index: 2;
+    animation: rise .5s ease;
+  }
+  @keyframes rise{
+    from{ opacity:0; transform: translateY(10px); }
+    to{ opacity:1; transform: translateY(0); }
+  }
+  .cell-tag{
+    position:absolute;
+    top: -13px; left: 28px;
+    background: var(--accent);
+    color: #08201D;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: .04em;
+    padding: 3px 8px;
+    border-radius: 3px;
+  }
+  .login-head{ margin-bottom: 28px; }
+  .login-head .eyebrow{
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--muted);
+    letter-spacing: .12em;
+    text-transform: uppercase;
+    display:block;
+    margin-bottom: 10px;
+  }
+  .login-head h1{
+    font-family: var(--font-display);
+    font-size: 24px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+  }
+  .field{ margin-bottom: 18px; }
+  .field label{
+    display:block;
+    font-size: 12px;
+    color: var(--muted);
+    margin-bottom: 7px;
+    font-family: var(--font-mono);
+    letter-spacing: .02em;
+  }
+  .field input{
+    width: 100%;
+    background: var(--bg);
+    border: 1px solid var(--line);
+    border-radius: 3px;
+    padding: 11px 12px;
+    color: var(--text);
+    font-family: var(--font-mono);
+    font-size: 14px;
+    outline: none;
+    transition: border-color .15s ease, box-shadow .15s ease;
+  }
+  .field input::placeholder{ color: #4A5364; }
+  .field input:focus{
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(79,209,197,0.12);
+  }
+  .field input.err{
+    border-color: var(--danger);
+    box-shadow: 0 0 0 3px rgba(229,105,122,0.12);
+  }
+
+  .login-btn{
+    width: 100%;
+    margin-top: 6px;
+    background: var(--accent);
+    color: #082421;
+    border: none;
+    border-radius: 3px;
+    padding: 12px;
+    font-family: var(--font-display);
+    font-weight: 600;
+    font-size: 14px;
+    letter-spacing: .01em;
+    cursor: pointer;
+    transition: background .15s ease, transform .05s ease;
+  }
+  .login-btn:hover{ background: #67e0d4; }
+  .login-btn:active{ transform: scale(0.98); }
+
+  .error-msg{
+    display:none;
+    align-items:center;
+    gap: 8px;
+    background: rgba(229,105,122,0.1);
+    border: 1px solid rgba(229,105,122,0.35);
+    color: var(--danger);
+    font-size: 12.5px;
+    padding: 9px 11px;
+    border-radius: 3px;
+    margin-bottom: 16px;
+    font-family: var(--font-mono);
+  }
+  .error-msg.show{ display:flex; animation: shake .3s ease; }
+  @keyframes shake{
+    0%,100%{ transform: translateX(0); }
+    25%{ transform: translateX(-4px); }
+    75%{ transform: translateX(4px); }
+  }
+
+  .login-foot{
+    margin-top: 22px;
+    padding-top: 16px;
+    border-top: 1px solid var(--line);
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: #4A5364;
+    display:flex;
+    justify-content: space-between;
+  }
+  .login-foot span.dot{ color: var(--accent); }
+
+  /* ================= DASHBOARD (with sidebar nav) ================= */
+  #dashboard{
+    display:none;
+    position:fixed; inset:0;
+    flex-direction: row;
+  }
+  aside.sidebar{
+    width: 220px;
+    flex-shrink: 0;
+    background: var(--panel);
+    border-right: 1px solid var(--line);
+    display:flex;
+    flex-direction: column;
+    z-index: 2;
+  }
+  .brand{
+    display:flex; align-items:center; gap: 10px;
+    padding: 20px 20px;
+    border-bottom: 1px solid var(--line);
+  }
+  .brand .mark{
+    width: 26px; height: 26px;
+    background: var(--accent);
+    border-radius: 4px;
+    display:flex; align-items:center; justify-content:center;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    font-weight: 700;
+    color: #082421;
+  }
+  .brand span{
+    font-family: var(--font-display);
+    font-weight: 600;
+    font-size: 15px;
+    letter-spacing: -0.01em;
+  }
+  nav.side-nav{
+    flex: 1;
+    padding: 16px 12px;
+    display:flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .nav-item{
+    display:flex; align-items:center; gap: 10px;
+    padding: 10px 12px;
+    border-radius: 4px;
+    color: var(--muted);
+    font-size: 14px;
+    cursor: pointer;
+    border: 1px solid transparent;
+    transition: all .15s ease;
+    background: none;
+    text-align: left;
+    width: 100%;
+    font-family: var(--font-body);
+  }
+  .nav-item .dot{
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: var(--muted);
+    flex-shrink: 0;
+  }
+  .nav-item:hover{
+    background: var(--panel-2);
+    color: var(--text);
+  }
+  .nav-item.active{
+    background: rgba(79,209,197,0.08);
+    border-color: var(--accent-dim);
+    color: var(--accent);
+  }
+  .nav-item.active .dot{ background: var(--accent); }
+
+  .nav-item.nav-parent{ justify-content: space-between; }
+  .nav-parent-left{ display:flex; align-items:center; gap:10px; }
+  .nav-parent .chevron{
+    font-size: 11px;
+    color: var(--muted);
+    transition: transform .15s ease;
+  }
+  .nav-parent.open .chevron{ transform: rotate(90deg); }
+  .nav-sub{
+    display:flex;
+    flex-direction: column;
+    gap: 2px;
+    max-height: 0;
+    overflow: hidden;
+    transition: max-height .18s ease;
+    padding-left: 22px;
+  }
+  .nav-sub.open{ max-height: 160px; margin-top: 2px; }
+  .nav-subitem{
+    display:flex; align-items:center; gap: 8px;
+    padding: 8px 12px;
+    border-radius: 4px;
+    color: var(--muted);
+    font-size: 13px;
+    cursor: pointer;
+    border: 1px solid transparent;
+    background: none;
+    text-align: left;
+    width: 100%;
+    font-family: var(--font-body);
+    transition: all .15s ease;
+  }
+  .nav-subitem::before{
+    content: "";
+    width: 4px; height: 4px;
+    border-radius: 50%;
+    background: var(--muted);
+    flex-shrink: 0;
+  }
+  .nav-subitem:hover{ background: var(--panel-2); color: var(--text); }
+  .nav-subitem.active{ color: var(--accent); }
+  .nav-subitem.active::before{ background: var(--accent); }
+
+  .main-col{
+    flex: 1;
+    display:flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+  header.topbar{
+    display:flex; align-items:center; justify-content:flex-end;
+    padding: 14px 28px;
+    background: var(--panel);
+    border-bottom: 1px solid var(--line);
+    z-index: 2;
+  }
+  .topbar-right{ display:flex; align-items:center; gap: 18px; }
+  .user-chip{
+    display:flex; align-items:center; gap: 8px;
+    font-family: var(--font-mono);
+    font-size: 12.5px;
+    color: var(--muted);
+  }
+  .user-chip .avatar{
+    width: 22px; height: 22px;
+    border-radius: 50%;
+    background: var(--panel-2);
+    border: 1px solid var(--line);
+    display:flex; align-items:center; justify-content:center;
+    font-size: 10px;
+    color: var(--accent);
+    font-weight: 600;
+  }
+  .logout-btn{
+    background: transparent;
+    border: 1px solid var(--line);
+    color: var(--muted);
+    font-family: var(--font-mono);
+    font-size: 12px;
+    padding: 7px 13px;
+    border-radius: 3px;
+    cursor: pointer;
+    transition: all .15s ease;
+  }
+  .logout-btn:hover{ border-color: var(--danger); color: var(--danger); }
+
+  main.workspace{
+    flex: 1;
+    position: relative;
+    z-index: 2;
+    overflow-y: auto;
+  }
+  .page{
+    display:none;
+    height: 100%;
+  }
+  .page.active{ display:block; }
+  .page-inner{
+    padding: 32px;
+    max-width: 980px;
+    margin: 0 auto;
+  }
+  .page-inner-center{
+    min-height: 100%;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+  }
+  .placeholder{
+    text-align:center;
+    max-width: 420px;
+    padding: 20px;
+  }
+  .placeholder .tag{
+    display:inline-block;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--accent);
+    border: 1px solid var(--accent-dim);
+    background: rgba(79,209,197,0.06);
+    padding: 4px 10px;
+    border-radius: 20px;
+    letter-spacing: .06em;
+    margin-bottom: 18px;
+  }
+  .placeholder h2{
+    font-family: var(--font-display);
+    font-size: 20px;
+    font-weight: 600;
+    margin-bottom: 10px;
+    color: var(--text);
+  }
+  .placeholder p{
+    font-size: 13.5px;
+    color: var(--muted);
+    line-height: 1.6;
+  }
+
+  /* ---------- Form: Đăng kiểm - Bảo dưỡng ---------- */
+  .form-card{
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    padding: 28px 30px;
+    margin-bottom: 24px;
+  }
+  .form-card h2{
+    font-family: var(--font-display);
+    font-size: 19px;
+    font-weight: 600;
+    margin-bottom: 5px;
+  }
+  .form-card .sub{
+    font-size: 13px;
+    color: var(--muted);
+    margin-bottom: 24px;
+  }
+  .form-grid{
+    display:grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 16px 20px;
+    margin-bottom: 22px;
+  }
+  .form-field label{
+    display:block;
+    font-size: 12px;
+    color: var(--muted);
+    margin-bottom: 7px;
+    letter-spacing: .02em;
+  }
+  .form-field select,
+  .form-field input{
+    width: 100%;
+    background: var(--bg);
+    border: 1px solid var(--line);
+    border-radius: 3px;
+    padding: 10px 12px;
+    color: var(--text);
+    font-family: var(--font-body);
+    font-size: 14px;
+    outline: none;
+    transition: border-color .15s ease, box-shadow .15s ease;
+  }
+  .form-field select:focus,
+  .form-field input:focus{
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(79,209,197,0.12);
+  }
+  .form-field input[readonly]{
+    background: var(--panel-2);
+    color: var(--muted);
+    cursor: not-allowed;
+  }
+  .form-field .hint{
+    display:block;
+    font-size: 11px;
+    color: var(--accent);
+    margin-top: 5px;
+  }
+  .save-btn{
+    background: var(--accent);
+    color: #082421;
+    border: none;
+    border-radius: 3px;
+    padding: 11px 24px;
+    font-family: var(--font-display);
+    font-weight: 600;
+    font-size: 14px;
+    cursor: pointer;
+    transition: background .15s ease, transform .05s ease;
+  }
+  .save-btn:hover{ background: #67e0d4; }
+  .save-btn:active{ transform: scale(0.98); }
+  .save-msg{
+    display:none;
+    align-items:center;
+    gap: 6px;
+    margin-top: 14px;
+    font-size: 12.5px;
+    color: var(--accent);
+  }
+  .save-msg.show{ display:flex; }
+
+  .suggest-note{
+    display:none;
+    align-items:flex-start;
+    gap: 8px;
+    margin-bottom: 20px;
+    padding: 10px 13px;
+    background: rgba(79,209,197,0.06);
+    border: 1px solid var(--accent-dim);
+    border-radius: 3px;
+    font-size: 12.5px;
+    color: var(--accent);
+    line-height: 1.5;
+  }
+  .suggest-note.show{ display:flex; }
+
+  .conn-banner{
+    display:none;
+    align-items:center;
+    gap: 8px;
+    margin-bottom: 20px;
+    padding: 10px 13px;
+    border-radius: 3px;
+    font-size: 12.5px;
+    line-height: 1.5;
+  }
+  .conn-banner.show{ display:flex; }
+  .conn-banner.warn{
+    background: rgba(240,166,58,0.08);
+    border: 1px solid rgba(240,166,58,0.4);
+    color: var(--warn);
+  }
+  .conn-banner.ok{
+    background: rgba(79,209,197,0.08);
+    border: 1px solid var(--accent-dim);
+    color: var(--accent);
+  }
+
+  .history-card{
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    padding: 24px 26px 8px;
+  }
+  .history-card h3{
+    font-family: var(--font-display);
+    font-size: 15px;
+    font-weight: 600;
+    margin-bottom: 16px;
+  }
+  .table-scroll{ overflow-x:auto; padding-bottom: 20px; }
+  table.history-table{
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12.5px;
+  }
+  .history-table th{
+    text-align:left;
+    color: var(--muted);
+    font-weight: 600;
+    padding: 9px 12px;
+    border-bottom: 1px solid var(--line);
+    white-space: nowrap;
+  }
+  .history-table td{
+    padding: 9px 12px;
+    border-bottom: 1px solid var(--line);
+    white-space: nowrap;
+  }
+  .history-table tbody tr:hover{ background: var(--panel-2); }
+  .empty-row td{
+    color: var(--muted);
+    text-align:center;
+    padding: 26px;
+    font-style: italic;
+  }
+
+  /* ---------- Dashboard đội xe ---------- */
+  .page-inner-wide{
+    padding: 32px;
+    max-width: 1140px;
+    margin: 0 auto;
+  }
+  .dash-head{ margin-bottom: 22px; }
+  .dash-head h2{
+    font-family: var(--font-display);
+    font-size: 20px;
+    font-weight: 600;
+    margin-bottom: 4px;
+  }
+  .dash-head p{ font-size: 13px; color: var(--muted); }
+
+  .stat-cards{
+    display:grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 16px;
+    margin-bottom: 24px;
+  }
+  .stat-card{
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    padding: 18px 20px;
+  }
+  .stat-card .label{
+    font-size: 12px;
+    color: var(--muted);
+    letter-spacing: .02em;
+    margin-bottom: 10px;
+  }
+  .stat-card .value{
+    font-family: var(--font-display);
+    font-size: 30px;
+    font-weight: 700;
+    color: var(--text);
+    line-height: 1;
+  }
+  .stat-card .value.warn{ color: var(--warn); }
+  .stat-card .value.danger{ color: var(--danger); }
+  .stat-card .sub-line{
+    margin-top: 8px;
+    font-size: 11.5px;
+    color: var(--muted);
+  }
+
+  .dash-grid{
+    display:grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 18px;
+    margin-bottom: 18px;
+  }
+  @media (max-width: 900px){
+    .dash-grid{ grid-template-columns: 1fr; }
+    .stat-cards{ grid-template-columns: 1fr; }
+  }
+
+  .card{
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    padding: 22px 24px;
+  }
+  .card h3{
+    font-family: var(--font-display);
+    font-size: 15px;
+    font-weight: 600;
+    margin-bottom: 3px;
+  }
+  .card .card-sub{
+    font-size: 12px;
+    color: var(--muted);
+    margin-bottom: 18px;
+  }
+
+  /* biểu đồ cột ngang đơn giản (không dùng thư viện ngoài) */
+  .bar-chart{ display:flex; flex-direction:column; gap: 12px; }
+  .bar-row{ display:flex; align-items:center; gap: 10px; }
+  .bar-row .bar-label{
+    width: 92px;
+    flex-shrink: 0;
+    font-size: 12.5px;
+    color: var(--text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .bar-row .bar-track{
+    flex: 1;
+    height: 16px;
+    background: var(--panel-2);
+    border-radius: 3px;
+    overflow: hidden;
+  }
+  .bar-row .bar-fill{
+    height: 100%;
+    background: var(--accent);
+    border-radius: 3px;
+    transition: width .4s ease;
+  }
+  .bar-row .bar-count{
+    width: 26px;
+    flex-shrink: 0;
+    text-align: right;
+    font-family: var(--font-mono);
+    font-size: 12.5px;
+    color: var(--muted);
+  }
+
+  .alert-list{
+    display:flex;
+    flex-direction: column;
+    gap: 0;
+  }
+  .alert-row{
+    display:flex;
+    align-items:center;
+    justify-content: space-between;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .alert-row:last-child{ border-bottom: none; }
+  .alert-row .plate{
+    font-family: var(--font-mono);
+    font-size: 13px;
+    color: var(--text);
+    font-weight: 600;
+  }
+  .alert-row .date{
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .badge{
+    font-family: var(--font-mono);
+    font-size: 11px;
+    padding: 3px 9px;
+    border-radius: 20px;
+    white-space: nowrap;
+  }
+  .badge.warn{
+    background: rgba(240,166,58,0.1);
+    color: var(--warn);
+    border: 1px solid rgba(240,166,58,0.4);
+  }
+  .badge.danger{
+    background: rgba(229,105,122,0.1);
+    color: var(--danger);
+    border: 1px solid rgba(229,105,122,0.4);
+  }
+  .empty-note{
+    color: var(--muted);
+    font-size: 12.5px;
+    font-style: italic;
+    padding: 10px 0;
+  }
+
+  /* ---------- Dashboard chi tiết xe ---------- */
+  .detail-select-row{ margin-bottom: 20px; max-width: 320px; }
+  .detail-info-grid{
+    display:grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 14px 20px;
+    margin-bottom: 4px;
+  }
+  .detail-info-grid .info-item .label{
+    font-size: 11.5px;
+    color: var(--muted);
+    margin-bottom: 5px;
+  }
+  .detail-info-grid .info-item .value{
+    font-size: 14.5px;
+    color: var(--text);
+    font-weight: 600;
+  }
+</style>
+</head>
+<body>
+
+<div class="grid-backdrop"></div>
+<canvas id="bg-network"></canvas>
+
+<!-- ================= LOGIN ================= -->
+<section id="login-screen">
+  <form class="login-card" id="login-form" autocomplete="off">
+    <div class="cell-tag">A1</div>
+    <div class="login-head">
+      <span class="eyebrow">Quản lý xe tải</span>
+      <h1>Đăng nhập hệ thống</h1>
+    </div>
+
+    <div class="error-msg" id="error-msg">Sai tên đăng nhập hoặc mật khẩu. Vui lòng thử lại.</div>
+
+    <div class="field">
+      <label for="username">Tên đăng nhập</label>
+      <input type="text" id="username" placeholder="admin" autocomplete="off">
+    </div>
+    <div class="field">
+      <label for="password">Mật khẩu</label>
+      <input type="password" id="password" placeholder="••••••••" autocomplete="off">
+    </div>
+
+    <button type="submit" class="login-btn">Đăng nhập</button>
+
+    <div class="login-foot">
+      <span>v0.1</span>
+    </div>
+  </form>
+</section>
+
+<!-- ================= DASHBOARD ================= -->
+<section id="dashboard">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="mark">QX</div>
+      <span>Quản lý xe tải</span>
+    </div>
+    <nav class="side-nav">
+      <button class="nav-item nav-parent open active" id="nav-dashboard-parent">
+        <span class="nav-parent-left"><span class="dot"></span> Dashboard</span>
+        <span class="chevron">›</span>
+      </button>
+      <div class="nav-sub open" id="nav-dashboard-sub">
+        <button class="nav-subitem active" data-page="page-dashboard-fleet">Đội xe</button>
+        <button class="nav-subitem" data-page="page-dashboard-detail">Chi tiết xe</button>
+      </div>
+      <button class="nav-item" data-page="page-update">
+        <span class="dot"></span> Cập nhật dữ liệu
+      </button>
+    </nav>
+  </aside>
+
+  <div class="main-col">
+    <header class="topbar">
+      <div class="topbar-right">
+        <div class="user-chip">
+          <div class="avatar">AD</div>
+          <span id="user-label">admin</span>
+        </div>
+        <button class="logout-btn" id="logout-btn">Đăng xuất</button>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <div class="page active" id="page-dashboard-fleet">
+        <div class="page-inner-wide">
+          <div class="dash-head">
+            <h2>Dashboard đội xe</h2>
+            <p>Tổng quan đội xe, dựa trên bản ghi cập nhật mới nhất của mỗi xe.</p>
+          </div>
+
+          <div class="conn-banner" id="dash-conn-banner"></div>
+
+          <div class="stat-cards">
+            <div class="stat-card">
+              <div class="label">Tổng số xe</div>
+              <div class="value" id="stat-total">–</div>
+              <div class="sub-line">Theo sheet DangKiem_BaoDuong</div>
+            </div>
+            <div class="stat-card">
+              <div class="label">Cần đăng kiểm (≤ 7 ngày)</div>
+              <div class="value warn" id="stat-dangkiem">–</div>
+              <div class="sub-line" id="stat-dangkiem-sub">&nbsp;</div>
+            </div>
+            <div class="stat-card">
+              <div class="label">Cần bảo hiểm (≤ 7 ngày)</div>
+              <div class="value warn" id="stat-baohiem">–</div>
+              <div class="sub-line" id="stat-baohiem-sub">&nbsp;</div>
+            </div>
+          </div>
+
+          <div class="card" style="margin-bottom:18px;">
+            <h3>Thống kê số lượng xe theo đời xe</h3>
+            <div class="card-sub">Số lượng xe trong đội, phân theo đời xe (sheet DangKiem_BaoDuong)</div>
+            <div class="bar-chart" id="fleet-chart"></div>
+          </div>
+
+          <div class="dash-grid">
+            <div class="card">
+              <h3>Xe cần đăng kiểm</h3>
+              <div class="card-sub">Hạn đăng kiểm còn dưới 7 ngày (hoặc đã quá hạn)</div>
+              <div class="alert-list" id="dangkiem-alert-list"></div>
+            </div>
+            <div class="card">
+              <h3>Xe cần bảo hiểm</h3>
+              <div class="card-sub">Hạn bảo hiểm còn dưới 7 ngày (hoặc đã quá hạn)</div>
+              <div class="alert-list" id="baohiem-alert-list"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="page" id="page-dashboard-detail">
+        <div class="page-inner-wide">
+          <div class="dash-head">
+            <h2>Dashboard thông tin xe chi tiết</h2>
+            <p>Chọn một xe để xem thông tin hiện tại và toàn bộ lịch sử cập nhật.</p>
+          </div>
+
+          <div class="conn-banner" id="detail-conn-banner"></div>
+
+          <div class="detail-select-row form-field">
+            <label for="detail-plate-select">Chọn biển số xe</label>
+            <select id="detail-plate-select">
+              <option value="" disabled selected>-- Chọn biển số xe --</option>
+            </select>
+          </div>
+
+          <div class="card" style="margin-bottom:18px;">
+            <h3 id="detail-title">Thông tin hiện tại</h3>
+            <div class="card-sub" id="detail-updated-sub">&nbsp;</div>
+            <div class="detail-info-grid" id="detail-info-grid">
+              <div class="empty-note">Chọn một xe ở trên để xem thông tin.</div>
+            </div>
+          </div>
+
+          <div class="card">
+            <h3>Lịch sử cập nhật của xe này</h3>
+            <div class="table-scroll">
+              <table class="history-table">
+                <thead>
+                  <tr>
+                    <th>Thời gian lưu</th>
+                    <th>Hạn đăng kiểm</th>
+                    <th>Hạn bảo hiểm</th>
+                    <th>Odo gần nhất</th>
+                    <th>Thời gian cập nhật</th>
+                  </tr>
+                </thead>
+                <tbody id="detail-history-body">
+                  <tr class="empty-row"><td colspan="5">Chọn một xe để xem lịch sử.</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="page" id="page-update">
+        <div class="page-inner">
+          <div class="form-card">
+            <h2>Đăng kiểm &amp; Bảo dưỡng</h2>
+            <p class="sub">Chọn biển số xe để tự động lấy thông tin từ Sheet đội xe, sau đó nhập các mục còn lại.</p>
+            <div class="conn-banner" id="conn-banner"></div>
+
+            <form id="maintenance-form">
+              <div class="suggest-note" id="suggest-note"></div>
+              <div class="form-grid">
+                <div class="form-field">
+                  <label for="m-plate">Biển số xe</label>
+                  <select id="m-plate" required>
+                    <option value="" disabled selected>-- Chọn biển số xe --</option>
+                  </select>
+                </div>
+                <div class="form-field">
+                  <label for="m-tai">Trọng tải</label>
+                  <input type="text" id="m-tai" readonly placeholder="Tự động điền">
+                </div>
+                <div class="form-field">
+                  <label for="m-doi">Đời xe</label>
+                  <input type="text" id="m-doi" readonly placeholder="Tự động điền">
+                </div>
+                <div class="form-field">
+                  <label for="m-nam">Năm sản xuất</label>
+                  <input type="text" id="m-nam" readonly placeholder="Tự động điền">
+                </div>
+                <div class="form-field">
+                  <label for="m-dangkiem">Hạn đăng kiểm</label>
+                  <input type="date" id="m-dangkiem" required>
+                </div>
+                <div class="form-field">
+                  <label for="m-baohiem">Hạn bảo hiểm</label>
+                  <input type="date" id="m-baohiem" required>
+                </div>
+                <div class="form-field">
+                  <label for="m-odo">Odo bảo dưỡng gần nhất (km)</label>
+                  <input type="number" id="m-odo" min="0" step="1" placeholder="VD: 125000" required>
+                </div>
+              </div>
+
+              <button type="submit" class="save-btn">Lưu dữ liệu</button>
+              <div class="save-msg" id="m-save-msg">Đã lưu dòng dữ liệu mới.</div>
+            </form>
+          </div>
+
+          <div class="history-card">
+            <h3>Lịch sử cập nhật</h3>
+            <div class="table-scroll">
+              <table class="history-table">
+                <thead>
+                  <tr>
+                    <th>Thời gian lưu</th>
+                    <th>Biển số xe</th>
+                    <th>Trọng tải</th>
+                    <th>Đời xe</th>
+                    <th>Năm SX</th>
+                    <th>Hạn đăng kiểm</th>
+                    <th>Hạn bảo hiểm</th>
+                    <th>Odo gần nhất</th>
+                    <th>Thời gian cập nhật</th>
+                  </tr>
+                </thead>
+                <tbody id="history-body">
+                  <tr class="empty-row"><td colspan="9">Chưa có dữ liệu nào được lưu.</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+</section>
+
+<script>
+  // ---- Nền động: mạng lưới điểm sáng (particle network) ----
+  (function(){
+    const canvas = document.getElementById('bg-network');
+    const ctx = canvas.getContext('2d');
+    const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    let w, h, dpr, particles;
+    const LINK_DIST = 150;
+    const COLORS = ['#22D3EE', '#22D3EE', '#22D3EE', '#34D399']; // đa số xanh dương/cyan, xen kẽ xanh lá
+
+    function countForViewport(){
+      const area = window.innerWidth * window.innerHeight;
+      return Math.min(90, Math.max(35, Math.round(area / 22000)));
+    }
+
+    function resize(){
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      w = window.innerWidth;
+      h = window.innerHeight;
+      canvas.width = w * dpr;
+      canvas.height = h * dpr;
+      canvas.style.width = w + 'px';
+      canvas.style.height = h + 'px';
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    function makeParticles(){
+      const n = countForViewport();
+      particles = Array.from({length: n}, () => ({
+        x: Math.random() * w,
+        y: Math.random() * h,
+        vx: (Math.random() - 0.5) * 0.28,
+        vy: (Math.random() - 0.5) * 0.28,
+        r: Math.random() * 1.6 + 1.4,
+        color: COLORS[Math.floor(Math.random() * COLORS.length)]
+      }));
+    }
+
+    function step(){
+      ctx.clearRect(0, 0, w, h);
+
+      // cập nhật vị trí, bật lại khi chạm biên
+      particles.forEach(p => {
+        p.x += p.vx;
+        p.y += p.vy;
+        if(p.x < 0 || p.x > w) p.vx *= -1;
+        if(p.y < 0 || p.y > h) p.vy *= -1;
+      });
+
+      // vẽ đường nối giữa các điểm gần nhau
+      for(let i = 0; i < particles.length; i++){
+        for(let j = i + 1; j < particles.length; j++){
+          const a = particles[i], b = particles[j];
+          const dx = a.x - b.x, dy = a.y - b.y;
+          const dist = Math.sqrt(dx*dx + dy*dy);
+          if(dist < LINK_DIST){
+            ctx.strokeStyle = `rgba(94, 200, 220, ${0.16 * (1 - dist / LINK_DIST)})`;
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(a.x, a.y);
+            ctx.lineTo(b.x, b.y);
+            ctx.stroke();
+          }
+        }
+      }
+
+      // vẽ các điểm, có glow nhẹ
+      particles.forEach(p => {
+        ctx.beginPath();
+        ctx.shadowColor = p.color;
+        ctx.shadowBlur = 9;
+        ctx.fillStyle = p.color;
+        ctx.globalAlpha = 0.9;
+        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.shadowBlur = 0;
+        ctx.globalAlpha = 1;
+      });
+
+      if(!prefersReducedMotion) requestAnimationFrame(step);
+    }
+
+    resize();
+    makeParticles();
+    step();
+
+    let resizeTimer;
+    window.addEventListener('resize', () => {
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(() => { resize(); makeParticles(); }, 150);
+    });
+  })();
+
+  const VALID_USER = "admin";
+  const VALID_PASS = "123456";
+
+  const loginForm   = document.getElementById('login-form');
+  const loginScreen = document.getElementById('login-screen');
+  const dashboard    = document.getElementById('dashboard');
+  const errorMsg     = document.getElementById('error-msg');
+  const userInput    = document.getElementById('username');
+  const passInput    = document.getElementById('password');
+  const userLabel    = document.getElementById('user-label');
+  const logoutBtn    = document.getElementById('logout-btn');
+
+  loginForm.addEventListener('submit', function(e){
+    e.preventDefault();
+    const u = userInput.value.trim();
+    const p = passInput.value;
+
+    if(u === VALID_USER && p === VALID_PASS){
+      errorMsg.classList.remove('show');
+      userLabel.textContent = u;
+      loginScreen.style.display = 'none';
+      dashboard.style.display = 'flex';
+    } else {
+      errorMsg.classList.add('show');
+      userInput.classList.add('err');
+      passInput.classList.add('err');
+      passInput.value = '';
+    }
+  });
+
+  [userInput, passInput].forEach(inp=>{
+    inp.addEventListener('input', ()=>{
+      inp.classList.remove('err');
+      errorMsg.classList.remove('show');
+    });
+  });
+
+  logoutBtn.addEventListener('click', function(){
+    dashboard.style.display = 'none';
+    loginScreen.style.display = 'flex';
+    userInput.value = '';
+    passInput.value = '';
+    userInput.focus();
+  });
+
+  // ---- Chuyển đổi trang trong dashboard ----
+  const navItems = document.querySelectorAll('.nav-item[data-page]');
+  const navSubItems = document.querySelectorAll('.nav-subitem[data-page]');
+  const pages = document.querySelectorAll('.page');
+  const navDashboardParent = document.getElementById('nav-dashboard-parent');
+  const navDashboardSub = document.getElementById('nav-dashboard-sub');
+
+  function activatePage(targetId, clickedEl){
+    navItems.forEach(i => i.classList.remove('active'));
+    navSubItems.forEach(i => i.classList.remove('active'));
+    navDashboardParent.classList.remove('active');
+
+    if(navSubItems.length && Array.from(navSubItems).includes(clickedEl)){
+      clickedEl.classList.add('active');
+      navDashboardParent.classList.add('active'); // giữ nhóm cha sáng khi đang ở trang con
+    } else {
+      clickedEl.classList.add('active');
+    }
+
+    pages.forEach(p => p.classList.remove('active'));
+    document.getElementById(targetId).classList.add('active');
+  }
+
+  navItems.forEach(item => {
+    item.addEventListener('click', () => activatePage(item.getAttribute('data-page'), item));
+  });
+  navSubItems.forEach(item => {
+    item.addEventListener('click', () => activatePage(item.getAttribute('data-page'), item));
+  });
+
+  navDashboardParent.addEventListener('click', () => {
+    navDashboardParent.classList.toggle('open');
+    navDashboardSub.classList.toggle('open');
+  });
+
+  // ---- Module: Đăng kiểm - Bảo dưỡng ----
+  // ===== CẤU HÌNH KẾT NỐI GOOGLE SHEETS =====
+  // Dán URL Web App sau khi deploy Google Apps Script (Code.gs) vào đây.
+  const CONFIG = {
+    API_URL: "https://script.google.com/macros/s/AKfycbxQrpvAT4p9-MfwH6pKrYEEpI1jg8aTRC8ZEZkVQCNKn8XOeRvHk_8D3CvjhGMdsPsn/exec" // ví dụ: "https://script.google.com/macros/s/XXXXXXXX/exec"
+  };
+
+  const plateSelect   = document.getElementById('m-plate');
+  const taiInput      = document.getElementById('m-tai');
+  const doiInput      = document.getElementById('m-doi');
+  const namInput      = document.getElementById('m-nam');
+  const dangkiemInput = document.getElementById('m-dangkiem');
+  const baohiemInput  = document.getElementById('m-baohiem');
+  const odoInput      = document.getElementById('m-odo');
+  const suggestNote   = document.getElementById('suggest-note');
+  const connBanner    = document.getElementById('conn-banner');
+  const maintenanceForm = document.getElementById('maintenance-form');
+  const historyBody   = document.getElementById('history-body');
+  const saveMsg       = document.getElementById('m-save-msg');
+  const saveBtn       = maintenanceForm.querySelector('.save-btn');
+
+  let fleetData = [];    // danh sách đội xe, lấy thật từ Google Sheets
+  let historyData = [];  // lịch sử đăng kiểm - bảo dưỡng, lấy thật từ Google Sheets
+
+  function showBanner(type, text){
+    [connBanner,
+     document.getElementById('dash-conn-banner'),
+     document.getElementById('detail-conn-banner')
+    ].forEach(el => {
+      if(!el) return;
+      el.textContent = text;
+      el.className = `conn-banner show ${type}`;
+    });
+  }
+
+  function setFormEnabled(enabled){
+    plateSelect.disabled = !enabled;
+    saveBtn.disabled = !enabled;
+  }
+
+  function populatePlateOptions(list){
+    plateSelect.innerHTML = '<option value="" disabled selected>-- Chọn biển số xe --</option>';
+    list.forEach(v => {
+      const opt = document.createElement('option');
+      opt.value = v.plate;
+      opt.textContent = v.plate;
+      plateSelect.appendChild(opt);
+    });
+  }
+
+  function renderHistoryTable(){
+    if(historyData.length === 0){
+      historyBody.innerHTML = '<tr class="empty-row"><td colspan="9">Chưa có dữ liệu nào được lưu.</td></tr>';
+      return;
+    }
+    historyBody.innerHTML = historyData.map(r => `
+      <tr>
+        <td>${r.timestamp}</td>
+        <td>${r.plate}</td>
+        <td>${r.tai}</td>
+        <td>${r.doi}</td>
+        <td>${r.nam}</td>
+        <td>${r.dangkiem}</td>
+        <td>${r.baohiem}</td>
+        <td>${Number(r.odo).toLocaleString('vi-VN')} km</td>
+        <td>${r.updatedAt}</td>
+      </tr>
+    `).join('');
+  }
+
+  function findLatestForPlate(plate){
+    return historyData.find(r => r.plate === plate) || null; // historyData đã sắp mới nhất trước
+  }
+
+  // Mỗi biển số chỉ giữ lại bản ghi mới nhất (historyData đã sắp mới nhất lên đầu)
+  function getLatestPerPlate(){
+    const map = new Map();
+    historyData.forEach(r => {
+      if(!map.has(r.plate)) map.set(r.plate, r);
+    });
+    return Array.from(map.values());
+  }
+
+  // Chuyển "dd/mm/yy" (hoặc "dd/mm/yyyy") -> số ngày còn lại tính từ hôm nay (âm = đã quá hạn)
+  function daysRemaining(dateDisplay){
+    if(!dateDisplay) return null;
+    let [d, m, y] = dateDisplay.split('/').map(Number);
+    if(!d || !m || !y) return null;
+    if(y < 100) y += 2000; // "yy" -> "20yy"
+    const target = new Date(y, m - 1, d);
+    const today = new Date();
+    today.setHours(0,0,0,0);
+    target.setHours(0,0,0,0);
+    return Math.round((target - today) / 86400000);
+  }
+
+  function daysBadge(days){
+    if(days === null) return '<span class="badge warn">Không rõ</span>';
+    if(days < 0) return `<span class="badge danger">Quá hạn ${Math.abs(days)} ngày</span>`;
+    if(days === 0) return `<span class="badge danger">Hết hạn hôm nay</span>`;
+    return `<span class="badge warn">Còn ${days} ngày</span>`;
+  }
+
+  // ---- Dashboard: Đội xe ----
+  function renderDashboardFleet(){
+    const latest = getLatestPerPlate();
+
+    // Thẻ tổng số xe — đếm số biển số duy nhất có trong DangKiem_BaoDuong (bản mới nhất mỗi xe)
+    document.getElementById('stat-total').textContent = latest.length;
+
+    // Danh sách cần đăng kiểm / bảo hiểm trong vòng 7 ngày (kể cả đã quá hạn)
+    const dangkiemList = latest
+      .filter(r => { const d = daysRemaining(r.dangkiem); return d !== null && d <= 7; })
+      .sort((a,b) => daysRemaining(a.dangkiem) - daysRemaining(b.dangkiem));
+
+    const baohiemList = latest
+      .filter(r => { const d = daysRemaining(r.baohiem); return d !== null && d <= 7; })
+      .sort((a,b) => daysRemaining(a.baohiem) - daysRemaining(b.baohiem));
+
+    document.getElementById('stat-dangkiem').textContent = dangkiemList.length;
+    document.getElementById('stat-baohiem').textContent = baohiemList.length;
+    document.getElementById('stat-dangkiem-sub').textContent =
+      dangkiemList.length ? `Trong đó có ${dangkiemList.filter(r=>daysRemaining(r.dangkiem)<0).length} xe đã quá hạn` : 'Không có xe nào sắp hết hạn';
+    document.getElementById('stat-baohiem-sub').textContent =
+      baohiemList.length ? `Trong đó có ${baohiemList.filter(r=>daysRemaining(r.baohiem)<0).length} xe đã quá hạn` : 'Không có xe nào sắp hết hạn';
+
+    // Biểu đồ: số lượng xe theo đời xe — dựa vào bản mới nhất mỗi xe trong DangKiem_BaoDuong
+    const counts = {};
+    latest.forEach(r => {
+      const key = r.doi || 'Không rõ';
+      counts[key] = (counts[key] || 0) + 1;
+    });
+    const maxCount = Math.max(1, ...Object.values(counts));
+    const chartEl = document.getElementById('fleet-chart');
+    const entries = Object.entries(counts).sort((a,b) => b[1]-a[1]);
+    chartEl.innerHTML = entries.length ? entries.map(([label, count]) => `
+      <div class="bar-row">
+        <div class="bar-label" title="${label}">${label}</div>
+        <div class="bar-track"><div class="bar-fill" style="width:${(count/maxCount*100).toFixed(0)}%"></div></div>
+        <div class="bar-count">${count}</div>
+      </div>
+    `).join('') : '<div class="empty-note">Chưa có dữ liệu đội xe.</div>';
+
+    // Danh sách cảnh báo đăng kiểm
+    const dkEl = document.getElementById('dangkiem-alert-list');
+    dkEl.innerHTML = dangkiemList.length ? dangkiemList.map(r => `
+      <div class="alert-row">
+        <div>
+          <div class="plate">${r.plate}</div>
+          <div class="date">Hạn: ${r.dangkiem}</div>
+        </div>
+        ${daysBadge(daysRemaining(r.dangkiem))}
+      </div>
+    `).join('') : '<div class="empty-note">Không có xe nào cần đăng kiểm trong 7 ngày tới.</div>';
+
+    // Danh sách cảnh báo bảo hiểm
+    const bhEl = document.getElementById('baohiem-alert-list');
+    bhEl.innerHTML = baohiemList.length ? baohiemList.map(r => `
+      <div class="alert-row">
+        <div>
+          <div class="plate">${r.plate}</div>
+          <div class="date">Hạn: ${r.baohiem}</div>
+        </div>
+        ${daysBadge(daysRemaining(r.baohiem))}
+      </div>
+    `).join('') : '<div class="empty-note">Không có xe nào cần bảo hiểm trong 7 ngày tới.</div>';
+  }
+
+  // ---- Dashboard: Chi tiết xe ----
+  const detailPlateSelect = document.getElementById('detail-plate-select');
+
+  function populateDetailPlateOptions(){
+    detailPlateSelect.innerHTML = '<option value="" disabled selected>-- Chọn biển số xe --</option>';
+    fleetData.forEach(v => {
+      const opt = document.createElement('option');
+      opt.value = v.plate;
+      opt.textContent = v.plate;
+      detailPlateSelect.appendChild(opt);
+    });
+  }
+
+  function renderDetailForPlate(plate){
+    const infoGrid = document.getElementById('detail-info-grid');
+    const updatedSub = document.getElementById('detail-updated-sub');
+    const historyBodyEl = document.getElementById('detail-history-body');
+
+    if(!plate){
+      infoGrid.innerHTML = '<div class="empty-note">Chọn một xe ở trên để xem thông tin.</div>';
+      updatedSub.innerHTML = '&nbsp;';
+      historyBodyEl.innerHTML = '<tr class="empty-row"><td colspan="5">Chọn một xe để xem lịch sử.</td></tr>';
+      return;
+    }
+
+    const fleetInfo = fleetData.find(v => v.plate === plate);
+    const latest = findLatestForPlate(plate);
+    const plateHistory = historyData.filter(r => r.plate === plate);
+
+    updatedSub.textContent = latest ? `Cập nhật gần nhất: ${latest.updatedAt}` : 'Chưa có lần cập nhật đăng kiểm/bảo dưỡng nào cho xe này.';
+
+    infoGrid.innerHTML = `
+      <div class="info-item"><div class="label">Biển số xe</div><div class="value">${plate}</div></div>
+      <div class="info-item"><div class="label">Trọng tải</div><div class="value">${fleetInfo ? fleetInfo.tai : '—'}</div></div>
+      <div class="info-item"><div class="label">Đời xe</div><div class="value">${fleetInfo ? fleetInfo.doi : '—'}</div></div>
+      <div class="info-item"><div class="label">Năm sản xuất</div><div class="value">${fleetInfo ? fleetInfo.nam : '—'}</div></div>
+      <div class="info-item"><div class="label">Hạn đăng kiểm</div><div class="value">${latest ? latest.dangkiem : '—'} ${latest ? daysBadge(daysRemaining(latest.dangkiem)) : ''}</div></div>
+      <div class="info-item"><div class="label">Hạn bảo hiểm</div><div class="value">${latest ? latest.baohiem : '—'} ${latest ? daysBadge(daysRemaining(latest.baohiem)) : ''}</div></div>
+      <div class="info-item"><div class="label">Odo bảo dưỡng gần nhất</div><div class="value">${latest ? Number(latest.odo).toLocaleString('vi-VN') + ' km' : '—'}</div></div>
+    `;
+
+    historyBodyEl.innerHTML = plateHistory.length ? plateHistory.map(r => `
+      <tr>
+        <td>${r.timestamp}</td>
+        <td>${r.dangkiem}</td>
+        <td>${r.baohiem}</td>
+        <td>${Number(r.odo).toLocaleString('vi-VN')} km</td>
+        <td>${r.updatedAt}</td>
+      </tr>
+    `).join('') : '<tr class="empty-row"><td colspan="5">Chưa có dữ liệu nào được lưu cho xe này.</td></tr>';
+  }
+
+  detailPlateSelect.addEventListener('change', () => renderDetailForPlate(detailPlateSelect.value));
+
+  // Phòng vệ: nếu server (Code.gs chưa deploy bản mới) lỡ trả về chuỗi ngày giờ
+  // thô kiểu JS Date.toString() (vd "Fri Jul 31 2026 13:44:52 GMT+0700 (Giờ Đông Dương)")
+  // thì tự nhận diện và định dạng lại gọn gàng "dd/mm/yy" hoặc "dd/mm/yy HH:mm".
+  const RAW_JS_DATE_RE = /^[A-Za-z]{3} [A-Za-z]{3} \d{2} \d{4} \d{2}:\d{2}:\d{2}/;
+  function cleanRawDate_(value, withTime){
+    if(typeof value !== 'string' || !RAW_JS_DATE_RE.test(value)) return value;
+    const d = new Date(value);
+    if(isNaN(d.getTime())) return value;
+    const parts = new Intl.DateTimeFormat('vi-VN', {
+      timeZone: 'Asia/Ho_Chi_Minh',
+      day: '2-digit', month: '2-digit', year: '2-digit',
+      hour: '2-digit', minute: '2-digit', hour12: false
+    }).formatToParts(d);
+    const get = t => parts.find(p => p.type === t).value;
+    return withTime ? `${get('day')}/${get('month')}/${get('year')} ${get('hour')}:${get('minute')}`
+                     : `${get('day')}/${get('month')}/${get('year')}`;
+  }
+  function cleanHistoryRecord_(r){
+    return {
+      ...r,
+      timestamp: cleanRawDate_(r.timestamp, true),
+      dangkiem: cleanRawDate_(r.dangkiem, false),
+      baohiem: cleanRawDate_(r.baohiem, false),
+      updatedAt: cleanRawDate_(r.updatedAt, true)
+    };
+  }
+
+  async function initData(){
+    if(!CONFIG.API_URL){
+      setFormEnabled(false);
+      showBanner('warn', 'Chưa cấu hình kết nối Google Sheets. Dán URL Web App vào CONFIG.API_URL trong file, sau đó tải lại trang.');
+      return;
+    }
+    try{
+      const [fleetRes, historyRes] = await Promise.all([
+        fetch(`${CONFIG.API_URL}?action=fleet`).then(r => r.json()),
+        fetch(`${CONFIG.API_URL}?action=history`).then(r => r.json())
+      ]);
+      if(fleetRes.error) throw new Error(fleetRes.error);
+      if(historyRes.error) throw new Error(historyRes.error);
+
+      fleetData = fleetRes;
+      historyData = historyRes.map(cleanHistoryRecord_);
+
+      populatePlateOptions(fleetData);
+      renderHistoryTable();
+      populateDetailPlateOptions();
+      renderDashboardFleet();
+      setFormEnabled(true);
+      showBanner('ok', 'Đã kết nối Google Sheets.');
+    }catch(err){
+      setFormEnabled(false);
+      showBanner('warn', `Không kết nối được Google Sheets: ${err.message}. Kiểm tra lại URL hoặc quyền chia sẻ Web App, sau đó tải lại trang.`);
+    }
+  }
+
+  plateSelect.addEventListener('change', () => {
+    const v = fleetData.find(x => x.plate === plateSelect.value);
+    taiInput.value = v ? v.tai : '';
+    doiInput.value = v ? v.doi : '';
+    namInput.value = v ? v.nam : '';
+
+    const last = findLatestForPlate(plateSelect.value);
+    if(last){
+      dangkiemInput.value = toDateInputValue(last.dangkiem);
+      baohiemInput.value  = toDateInputValue(last.baohiem);
+      odoInput.value      = last.odo;
+      suggestNote.textContent = `Gợi ý theo lần cập nhật gần nhất (${last.timestamp}) — bạn có thể chỉnh sửa trước khi lưu.`;
+      suggestNote.classList.add('show');
+    } else {
+      dangkiemInput.value = '';
+      baohiemInput.value = '';
+      odoInput.value = '';
+      suggestNote.classList.remove('show');
+    }
+  });
+
+  const pad = n => String(n).padStart(2, '0');
+  // Chuyển "yyyy-mm-dd" (input date) -> "dd/mm/yy" (định dạng hiển thị ngắn gọn, khớp với Code.gs)
+  const formatDateVN = iso => {
+    if(!iso) return '';
+    const [y, m, d] = iso.split('-');
+    return `${d}/${m}/${y.slice(-2)}`;
+  };
+  // Chuyển "dd/mm/yy" hoặc "dd/mm/yyyy" (định dạng hiển thị) về "yyyy-mm-dd" (định dạng input date)
+  const toDateInputValue = display => {
+    if(!display) return '';
+    if(display.includes('-')) return display; // đã đúng định dạng
+    let [d, m, y] = display.split('/');
+    if(y.length === 2) y = '20' + y;
+    return `${y}-${m}-${d}`;
+  };
+  // Lấy thời gian hiện tại theo giờ Việt Nam (Asia/Ho_Chi_Minh), định dạng ngắn gọn dd/mm/yy HH:mm
+  const nowVNTimestamp = () => {
+    const parts = new Intl.DateTimeFormat('vi-VN', {
+      timeZone: 'Asia/Ho_Chi_Minh',
+      day: '2-digit', month: '2-digit', year: '2-digit',
+      hour: '2-digit', minute: '2-digit', hour12: false
+    }).formatToParts(new Date());
+    const get = type => parts.find(p => p.type === type).value;
+    return `${get('day')}/${get('month')}/${get('year')} ${get('hour')}:${get('minute')}`;
+  };
+
+  maintenanceForm.addEventListener('submit', async function(e){
+    e.preventDefault();
+    if(!plateSelect.value){ plateSelect.focus(); return; }
+
+    const timestamp = nowVNTimestamp();
+
+    const record = {
+      plate: plateSelect.value,
+      tai: taiInput.value,
+      doi: doiInput.value,
+      nam: namInput.value,
+      dangkiem: dangkiemInput.value, // yyyy-mm-dd
+      baohiem: baohiemInput.value,   // yyyy-mm-dd
+      odo: odoInput.value
+    };
+
+    saveBtn.disabled = true;
+    saveBtn.textContent = 'Đang lưu...';
+
+    try{
+      const res = await fetch(CONFIG.API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' }, // tránh preflight CORS
+        body: JSON.stringify({ action: 'saveMaintenance', record })
+      }).then(r => r.json());
+      if(!res.success) throw new Error(res.error || 'Lưu thất bại');
+    }catch(err){
+      saveBtn.disabled = false;
+      saveBtn.textContent = 'Lưu dữ liệu';
+      showBanner('warn', `Lưu vào Google Sheets thất bại: ${err.message}. Dữ liệu chưa được ghi — vui lòng thử lại.`);
+      return;
+    }
+
+    // Cập nhật bảng lịch sử hiển thị ngay (không cần tải lại trang)
+    historyData.unshift({
+      timestamp,
+      plate: record.plate,
+      tai: record.tai,
+      doi: record.doi,
+      nam: record.nam,
+      dangkiem: formatDateVN(record.dangkiem),
+      baohiem: formatDateVN(record.baohiem),
+      odo: record.odo,
+      updatedAt: timestamp
+    });
+    renderHistoryTable();
+    renderDashboardFleet();
+    if(detailPlateSelect.value === record.plate) renderDetailForPlate(record.plate);
+
+    saveBtn.disabled = false;
+    saveBtn.textContent = 'Lưu dữ liệu';
+    saveMsg.classList.add('show');
+    setTimeout(() => saveMsg.classList.remove('show'), 2500);
+
+    const savedPlate = record.plate;
+    maintenanceForm.reset();
+    plateSelect.value = savedPlate;
+    taiInput.value = record.tai;
+    doiInput.value = record.doi;
+    namInput.value = record.nam;
+    dangkiemInput.value = record.dangkiem;
+    baohiemInput.value = record.baohiem;
+    odoInput.value = record.odo;
+    suggestNote.textContent = `Gợi ý theo lần cập nhật gần nhất (${timestamp}) — bạn có thể chỉnh sửa trước khi lưu.`;
+    suggestNote.classList.add('show');
+  });
+
+  initData();
+
+</script>
+
+</body>
+</html>
